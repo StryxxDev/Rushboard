@@ -173,11 +173,32 @@ function renderProfileUI() {
     if (best) chips.push(`<span class="best-chip">${MODE_LABEL[m]} <b>${formatTime(best)}</b></span>`)
   }
   q('#bestChips').innerHTML = chips.join('')
+  renderCharPicker()
   const nameInput = qIn('#profileNameInput')
   if (document.activeElement !== nameInput) nameInput.value = profile.name
 }
 
 let loadingModelId: string | null = null
+function renderCharPicker() {
+  const wrap = q('#charPicker')
+  if (!wrap) return
+  const opts = [
+    { id: 'padrao', name: 'Padrão', icon: '🏃', color: '#ff7a1a', color2: '#ff2e88' },
+    ...GLB_CHARACTERS.map((c) => ({ id: c.id, name: c.name, icon: c.icon, color: c.color, color2: c.color2 })),
+  ]
+  const sel = GLB_CHARACTERS.some((c) => c.id === profile.model) ? profile.model : 'padrao'
+  wrap.innerHTML = `<span class="char-picker-label">👤 Personagem</span>` + opts.map((o) => `
+    <button class="char-opt ${sel === o.id ? 'sel' : ''}" data-char="${o.id}" title="${o.name}">
+      <span class="co-icon" style="background:linear-gradient(150deg,${o.color},${o.color2})">${o.icon}</span>
+      <span class="co-name">${loadingModelId === o.id ? '…' : o.name}</span>
+    </button>`).join('')
+  wrap.querySelectorAll('[data-char]').forEach((el) => {
+    el.addEventListener('click', () => {
+      audio.ensure(); audio.click()
+      void selectModel((el as HTMLElement).dataset.char!)
+    })
+  })
+}
 async function selectModel(id: string) {
   if (loadingModelId) return
   if (id === 'padrao') {
@@ -186,6 +207,7 @@ async function selectModel(id: string) {
     engine.clearCharacterModel()
     applyCosmetics()
     renderLocker()
+    renderProfileUI()
     toast('Personagem padrão ativado.')
     return
   }
@@ -206,6 +228,7 @@ async function selectModel(id: string) {
     toast(`⚠ Não consegui carregar ${c.name}.`)
   } finally {
     loadingModelId = null
+    renderProfileUI()
     renderLocker()
   }
 }

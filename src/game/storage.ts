@@ -93,7 +93,7 @@ export function defaultProfile(): Profile {
     losses: 0,
     skin: 'padrao',
     cape: 'fogo',
-    model: 'padrao',
+    model: 'runner-ninja',
     unlocks: ['padrao', 'oceano', 'neon', 'magenta', 'roxo', 'dourado', 'vermelha', 'galaxia', 'fogo', 'dourada', 'sombra', 'brasil', 'rb'],
     best: {},
     bestDist: {},
