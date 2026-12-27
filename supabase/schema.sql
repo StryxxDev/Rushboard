@@ -1,0 +1,46 @@
+-- Rushboard no projeto Supabase existente "blocks-surf" (sa-east-1)
+-- A tabela `scores` já existia (criada pelas migrations create_scores /
+-- endless_runs / modes_and_challenge). A migration `rushboard_online`
+-- (aplicada via conector em 2026-12-27) fez o seguinte, de forma idempotente:
+--
+-- 1) Novas colunas para o Rushboard:
+--    - time_ms   (ranking principal é tempo sobrevivido)
+--    - cause     (motivo do fim da corrida)
+--    - recording (fantasma gravado para 1v1 por código)
+-- 2) Novos modos permitidos: ranked, duel, tournament
+-- 3) Índices por (mode, time_ms) e (seed, time_ms)
+-- 4) Grant + policy de INSERT para anon/authenticated (antes só havia SELECT,
+--    então o jogo não conseguia enviar runs)
+--
+-- SQL aplicado (referência):
+--
+-- alter table public.scores add column if not exists time_ms integer;
+-- alter table public.scores add column if not exists cause text;
+-- alter table public.scores add column if not exists recording jsonb;
+-- update public.scores set time_ms = 0 where time_ms is null;
+-- alter table public.scores alter column time_ms set default 0;
+-- alter table public.scores alter column time_ms set not null;
+--
+-- alter table public.scores drop constraint if exists scores_mode_check;
+-- alter table public.scores add constraint scores_mode_check
+--   check (mode in ('normal','training','rhythm','challenge','ranked','duel','tournament'));
+--
+-- create index if not exists scores_mode_time_idx
+--   on public.scores (mode, time_ms desc, created_at);
+-- create index if not exists scores_seed_time_idx
+--   on public.scores (seed, time_ms desc, created_at);
+--
+-- grant select, insert on public.scores to anon, authenticated;
+--
+-- drop policy if exists "Anyone can insert scores" on public.scores;
+-- create policy "Anyone can insert scores" on public.scores
+--   for insert to anon, authenticated with check (true);
+--
+-- Leitura pública já existia: "Anyone can read the leaderboard" (SELECT, anon+authenticated).
+--
+-- Cliente (src/game/supabase.ts):
+--   URL:        https://fjkjkbgsbnopjeqvdbdc.supabase.co
+--   Chave:      publishable (pública por design; dá para sobrescrever com
+--               VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY na Vercel)
+--   Uso:        leaderboard (select time_ms desc), envio de runs (insert),
+--               candidatos ranked (select), fantasma 1v1 (select recording por seed)

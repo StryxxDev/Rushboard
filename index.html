@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Rushboard — Desafio No Coin</title>
+    <meta name="description" content="Corra, esquive e não toque em nenhuma moeda. Modos Normal, Ritmo, Treino, Ranked, 1v1 e Torneio no seu navegador." />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="vignette"></div>
+    <div id="coinFlash"></div>
+
+    <!-- topo -->
+    <header id="topbar">
+      <div class="logo" id="logoBtn" title="Rushboard — início">
+        <span class="logo-mark">R</span>
+        <span class="logo-text">RUSH<strong>BOARD</strong><small>DESAFIO NO COIN</small></span>
+      </div>
+      <div class="top-actions">
+        <button class="chip-btn" id="profileChip" title="Perfil e locker">
+          <span class="avatar" id="avatarLetter">J</span>
+          <span class="chip-text"><b id="profileNameTop">Jogador</b><small id="profileRankTop">Ferro</small></span>
+        </button>
+        <button class="icon-btn" id="leaderBtn" title="Classificação">🏆</button>
+        <button class="icon-btn" id="lockerBtn" title="Locker (skins e capas)">👕</button>
+        <button class="icon-btn" id="helpBtn" title="Como jogar">?</button>
+        <button class="icon-btn" id="soundBtn" title="Som ligado/desligado">🔊</button>
+        <button class="icon-btn" id="fullBtn" title="Tela cheia">⛶</button>
+      </div>
+    </header>
+
+    <!-- lobby / menu -->
+    <main id="lobby">
+      <div class="hero">
+        <span class="kicker">🏃 DESAFIO NO COIN · GRÁTIS NO NAVEGADOR</span>
+        <h1>Corra. Esquive.<br /><span class="gold">Não toque em<br />nenhuma moeda.</span></h1>
+        <p>Três pistas, trens, barreiras e trilhas de moedas armadas no caminho. Um toque numa moeda — ou numa barreira — e a corrida acaba. Quanto tempo você aguenta?</p>
+        <div class="hero-stats">
+          <div class="mini-rank">
+            <div class="mini-rank-row"><span>Seu rank</span><b id="heroRank">Ferro</b><span id="heroPoints">0 pts</span></div>
+            <div class="rank-bar"><i id="heroRankFill"></i></div>
+            <small id="heroRankNext">Faltam 100 pts para Bronze</small>
+          </div>
+          <div class="best-chips" id="bestChips"></div>
+        </div>
+      </div>
+
+      <div class="mode-grid" id="modeGrid">
+        <button class="mode-card c-normal" data-mode="normal">
+          <span class="mc-icon">▶</span>
+          <span class="mc-body"><b>Normal</b><small>Sem música. A velocidade sobe por níveis até ×4.</small></span>
+          <span class="mc-tag">Começar</span>
+        </button>
+        <button class="mode-card c-rhythm" data-mode="rhythm">
+          <span class="mc-icon">♪</span>
+          <span class="mc-body"><b>Ritmo</b><small>O céu, as barras e a velocidade seguem a música. Use a sua!</small></span>
+          <span class="mc-tag">Abrir</span>
+        </button>
+        <button class="mode-card c-training" data-mode="training">
+          <span class="mc-icon">≋</span>
+          <span class="mc-body"><b>Treino</b><small>Só moedas triplas e passagens duras, uma após a outra.</small></span>
+          <span class="mc-tag">Treinar</span>
+        </button>
+        <button class="mode-card c-ranked" data-mode="ranked">
+          <span class="mc-icon">◆</span>
+          <span class="mc-body"><b>Ranked</b><small>O jogo encontra um rival do seu nível. Suba de Ferro a Lenda.</small></span>
+          <span class="mc-tag">Buscar</span>
+        </button>
+        <button class="mode-card c-duel" data-mode="duel">
+          <span class="mc-icon">⚔</span>
+          <span class="mc-body"><b>1v1</b><small>Um código, o mesmo percurso. Ou jogue no mesmo PC. Primeiro a 3.</small></span>
+          <span class="mc-tag">Duelar</span>
+        </button>
+        <button class="mode-card c-tournament" data-mode="tournament">
+          <span class="mc-icon">♛</span>
+          <span class="mc-body"><b>Torneio</b><small>Chave de mata-mata contra 3 rivais. O campeão leva a capa.</small></span>
+          <span class="mc-tag" id="tourneyTag">Entrar</span>
+        </button>
+      </div>
+      <p class="controls-hint"><b>← →</b> pistas · <b>↑ / Espaço</b> pular · <b>↓</b> rolar · <b>P</b> pausar · no celular, deslize o dedo</p>
+    </main>
+
+    <!-- HUD -->
+    <section id="hud" hidden>
+      <div class="hud-top">
+        <div class="hud-box hud-left">
+          <span class="hud-label" id="hudMode">NORMAL</span>
+          <span class="hud-speed" id="hudSpeed">×1.0</span>
+        </div>
+        <div class="hud-box hud-center">
+          <span class="hud-time" id="hudTime">00.00</span>
+          <span class="hud-sub"><span id="hudDist">0 m</span> · <span id="hudScore">0</span> pts</span>
+        </div>
+        <div class="hud-box hud-right">
+          <span class="hud-coins" id="hudCoins">🪙 0</span>
+          <small class="hud-coin-warn">pegou, perdeu!</small>
+        </div>
+      </div>
+      <div id="ghostBar" hidden>
+        <div class="ghost-row"><span>👻 <b id="ghostName">Rival</b></span><span id="ghostStatus">ao vivo</span></div>
+        <div class="ghost-track"><i id="ghostFill"></i><em id="ghostDot"></em></div>
+      </div>
+      <button id="pauseBtn" class="icon-btn pause-fab" title="Pausar (P)">❚❚</button>
+      <div id="touchControls">
+        <div class="tc-group">
+          <button data-act="left" aria-label="Esquerda">◀</button>
+          <button data-act="right" aria-label="Direita">▶</button>
+        </div>
+        <div class="tc-group">
+          <button data-act="roll" aria-label="Rolar">▼</button>
+          <button data-act="jump" aria-label="Pular">▲</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="countdown" hidden>3</div>
+
+    <!-- pausa -->
+    <section id="pauseOverlay" class="overlay-card" hidden>
+      <h2>Pausado</h2>
+      <p>Respire. As moedas não vão a lugar nenhum.</p>
+      <div class="btn-row">
+        <button class="btn primary" id="resumeBtn">Continuar</button>
+        <button class="btn" id="restartBtn">Reiniciar</button>
+        <button class="btn ghost" id="quitBtn">Voltar ao lobby</button>
+      </div>
+    </section>
+
+    <!-- fila ranked -->
+    <section id="queueOverlay" class="overlay-card" hidden>
+      <div class="spinner"></div>
+      <h2 id="queueTitle">Procurando rival…</h2>
+      <div id="opponentCard" hidden>
+        <div class="opp-avatar" id="oppAvatar">R</div>
+        <div><b id="oppName">Rival</b><small id="oppRank">Bronze · 120 pts</small></div>
+      </div>
+      <p class="muted" id="queueText">Nível próximo ao seu. Mesmo percurso, quem dura mais vence.</p>
+      <button class="btn ghost" id="cancelQueueBtn">Cancelar</button>
+    </section>
+
+    <!-- fim de corrida -->
+    <section id="overPanel" class="overlay-card big" hidden>
+      <span class="over-badge" id="overBadge">FIM DA CORRIDA</span>
+      <h2 id="overReason">Você tocou numa moeda!</h2>
+      <p id="overVersus" class="versus-line"></p>
+      <div class="over-stats">
+        <div><small>Tempo</small><b id="overTime">0:00.00</b></div>
+        <div><small>Distância</small><b id="overDist">0 m</b></div>
+        <div><small>Pontos</small><b id="overScore">0</b></div>
+        <div><small>Seu recorde</small><b id="overBest">—</b></div>
+      </div>
+      <div id="overRankLine" class="rank-line" hidden></div>
+      <div id="overRecord" class="record-banner" hidden>★ NOVO RECORDE PESSOAL ★</div>
+      <div class="btn-row">
+        <button class="btn primary" id="retryBtn">Correr de novo</button>
+        <button class="btn" id="nextStepBtn" hidden>Continuar</button>
+        <button class="btn ghost" id="overMenuBtn">Lobby</button>
+      </div>
+      <small class="muted">Enter/Espaço = de novo · H = lobby</small>
+    </section>
+
+    <!-- folhas (modais) -->
+    <div id="sheetOverlay" hidden>
+      <div id="sheetCard">
+        <button class="icon-btn sheet-close" id="sheetClose" title="Fechar">✕</button>
+
+        <section class="sheet" data-sheet="rhythm">
+          <h3>♪ Modo Ritmo</h3>
+          <p>O céu fica violeta, duas fileiras de barras dançam com o som e, quando a música <b>dropa</b>, a velocidade dispara. Você pode tocar a batida gerada ou enviar seu próprio áudio.</p>
+          <label class="radio-line"><input type="radio" name="musicSource" value="generated" checked /> Batida gerada do Rushboard (118 BPM)</label>
+          <label class="radio-line"><input type="radio" name="musicSource" value="upload" /> Minha música (arquivo de áudio)</label>
+          <input type="file" id="musicFile" accept="audio/*" />
+          <p class="muted" id="musicFileName">Nenhum arquivo escolhido.</p>
+          <div class="btn-row"><button class="btn primary" id="rhythmPlayBtn">▶ Correr no ritmo</button></div>
+        </section>
+
+        <section class="sheet" data-sheet="ranked">
+          <h3>◆ Ranked</h3>
+          <p>Você encara um corredor do seu nível no mesmo percurso — pode ser um <b>jogador real do ranking online</b> ou um fantasma da casa. Sobreviva mais que ele para ganhar pontos e subir de <b>Ferro</b> até <b>Lenda</b>.</p>
+          <div class="rank-ladder" id="rankLadder"></div>
+          <div class="btn-row"><button class="btn primary" id="rankedPlayBtn">Buscar partida</button></div>
+        </section>
+
+        <section class="sheet" data-sheet="duel">
+          <h3>⚔ 1v1 — Primeiro a 3</h3>
+          <div class="tabs">
+            <button class="tab active" data-dueltab="code">Código</button>
+            <button class="tab" data-dueltab="local">Mesmo PC (2 jogadores)</button>
+          </div>
+          <div data-duelpanel="code">
+            <p>Crie um código e envie ao seu amigo — ou digite o código dele. Vocês correm o <b>mesmo percurso</b>. Se ele já correu esse código, você encara o <b>fantasma gravado dele</b> (salvo no Supabase); a sua corrida vira o próximo desafio.</p>
+            <div class="code-row"><input id="duelCodeOut" readonly placeholder="————" /><button class="btn" id="duelNewCodeBtn">Gerar código</button></div>
+            <div class="code-row"><input id="duelCodeIn" placeholder="Código do amigo" maxlength="12" /><button class="btn primary" id="duelCodePlayBtn">Correr com este código</button></div>
+            <small class="muted">🌐 Online via Supabase: a melhor corrida do código fica salva e vira fantasma para os próximos jogadores. Sem ninguém antes, você corre contra um fantasma da casa.</small>
+          </div>
+          <div data-duelpanel="local" hidden>
+            <p><b>Jogador 1</b> corre primeiro. Depois o <b>Jogador 2</b> repete o mesmo percurso com o fantasma do P1 ao lado. Quem dura mais leva a rodada — primeiro a 3 vence o duelo.</p>
+            <div class="code-row"><label>P1 <input id="duelP1Name" value="Jogador 1" maxlength="18" /></label><label>P2 <input id="duelP2Name" value="Jogador 2" maxlength="18" /></label></div>
+            <div class="duel-score"><span id="duelScoreP1">0</span><small>rodadas</small><span id="duelScoreP2">0</span></div>
+            <div class="btn-row"><button class="btn primary" id="duelLocalPlayBtn">▶ Jogador 1 corre</button><button class="btn ghost" id="duelResetBtn">Zerar duelo</button></div>
+          </div>
+        </section>
+
+        <section class="sheet" data-sheet="tournament">
+          <h3>♛ Torneio Rushboard</h3>
+          <p>Chave mata-mata: <b>quartas → semifinal → final</b>, cada vez contra um rival mais forte (e um percurso mais nervoso). O campeão desbloquea a <b>capa Campeão do Torneio</b>.</p>
+          <div class="tourney-info">
+            <div><small>Próxima edição</small><b id="tourneyWhen">—</b></div>
+            <div><small>Inscrições</small><b>Gratuitas</b></div>
+            <div><small>Prêmio</small><b>Capa + glória</b></div>
+          </div>
+          <div class="bracket" id="bracket"></div>
+          <div class="btn-row"><button class="btn primary" id="tourneyPlayBtn">Entrar no torneio</button></div>
+        </section>
+
+        <section class="sheet" data-sheet="leaderboard">
+          <h3>🏆 Classificação</h3>
+          <div class="tabs">
+            <button class="tab active" data-lbtab="all">Geral</button>
+            <button class="tab" data-lbtab="normal">Normal</button>
+            <button class="tab" data-lbtab="rhythm">Ritmo</button>
+            <button class="tab" data-lbtab="training">Treino</button>
+          </div>
+          <table class="lb-table"><thead><tr><th>#</th><th>Jogador</th><th>Modo</th><th>Tempo</th><th>Dist.</th></tr></thead><tbody id="lbBody"></tbody></table>
+          <p class="muted" id="lbSource">🌐 Ranking online (Supabase)…</p>
+        </section>
+
+        <section class="sheet" data-sheet="locker">
+          <h3>👕 Locker</h3>
+          <label class="field-label">Seu nome (aparece no ranking)
+            <input id="profileNameInput" maxlength="16" placeholder="Seu nome de corredor" />
+          </label>
+          <h4>Personagem</h4>
+          <div class="swatch-grid" id="modelGrid"></div>
+          <p class="muted" id="modelNote">Skins e capas valem para o personagem padrão.</p>
+          <h4>Moletom (skin)</h4>
+          <div class="swatch-grid" id="skinGrid"></div>
+          <h4>Capa</h4>
+          <div class="swatch-grid" id="capeGrid"></div>
+          <p class="muted">As cores são aplicadas na hora ao corredor 3D. A capa Campeão é conquistada vencendo um torneio.</p>
+          <h4>📦 Modelo GLB (do seu computador)</h4>
+          <p>Escolha um arquivo <b>.glb</b> e veja ele na hora dentro do jogo — sem precisar enviar pra ninguém. Se o modelo tiver animação (ex.: correr), ela é usada; senão o corpo oscila ao correr.</p>
+          <label class="field-label">Usar como
+            <select id="glbSlot">
+              <option value="character">Personagem (corredor)</option>
+              <option value="train">Trem (obstáculo)</option>
+            </select>
+          </label>
+          <label class="field-label">Girar modelo
+            <select id="glbRotation">
+              <option value="0">0°</option>
+              <option value="90">90°</option>
+              <option value="180">180°</option>
+              <option value="270">270°</option>
+            </select>
+          </label>
+          <input type="file" id="glbFile" accept=".glb,model/gltf-binary" />
+          <div class="btn-row">
+            <button class="btn primary" id="glbApplyBtn">Aplicar modelo</button>
+            <button class="btn ghost" id="glbClearBtn">Voltar ao padrão</button>
+          </div>
+          <p class="muted" id="glbStatus">Nenhum GLB aplicado nesta sessão.</p>
+        </section>
+
+        <section class="sheet" data-sheet="help">
+          <h3>Como jogar</h3>
+          <div class="help-grid">
+            <div><b>← → / A D</b><span>Trocar de pista</span></div>
+            <div><b>↑ / W / Espaço</b><span>Pular (barreiras baixas e moedas no chão)</span></div>
+            <div><b>↓ / S</b><span>Rolar por baixo (barreiras altas e moedas no ar)</span></div>
+            <div><b>P / Esc</b><span>Pausar</span></div>
+            <div><b>Deslize</b><span>No celular: arraste para os lados, cima ou baixo</span></div>
+          </div>
+          <h4>A regra de ouro</h4>
+          <p>🪙 <b>Moedas encerram a corrida.</b> Trilhas no chão se pulam, arcos altos se desviam de pista, e moedas no teto do trem se pulam por cima delas. Atrás de cada trem pode haver uma trilha esperando você trocar de pista…</p>
+          <h4>Trem + rampa</h4>
+          <p>Suba na rampa listrada para correr sobre o teto do trem — às vezes é o único caminho limpo. Só cuidado com as moedas lá em cima.</p>
+          <h4>Modos</h4>
+          <p><b>Normal</b> acelera até ×4. <b>Ritmo</b> acelera com a música. <b>Treino</b> empilha situações difíceis. <b>Ranked</b> e <b>1v1</b> são corridas contra um fantasma no mesmo percurso. No <b>Torneio</b>, vença 3 duelos seguidos.</p>
+        </section>
+
+      </div>
+    </div>
+
+    <div id="toast" hidden></div>
+    <div id="vsBanner" hidden></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
