@@ -1624,14 +1624,14 @@ export class Engine {
 
     // câmera
     const inMenu = this.state === 'menu'
-    const sway = inMenu ? Math.sin(this.menuTime * 0.4) * 1.7 : 0
+    const sway = inMenu ? Math.sin(this.menuTime * 0.4) * 0.9 : 0
     const shake = this.state === 'crashing' ? (Math.random() - 0.5) * 0.35 : 0
     const camX = this.px * 0.55 + sway + shake
     const camY = inMenu
       ? 3.1 + Math.sin(this.menuTime * 0.27) * 0.55
       : 5.1 + this.py * 0.38 - this.landT * 0.3 + (this.state === 'crashing' ? (Math.random() - 0.5) * 0.2 : 0)
-    this.camera.position.set(camX, camY, inMenu ? 6.4 : 7.6)
-    this.camera.lookAt(this.px * 0.85 + sway * 0.7, inMenu ? 1.45 : 1.7 + this.py * 0.3, inMenu ? -7 : -12)
+    this.camera.position.set(camX, camY, inMenu ? 7.4 : 7.6)
+    this.camera.lookAt(this.px * 0.85 + sway * 0.7 + (inMenu ? 1.6 : 0), inMenu ? 1.45 : 1.7 + this.py * 0.3, inMenu ? -7 : -12)
     if (!inMenu) {
       this.camera.rotation.z += THREE.MathUtils.clamp((this.px - LANE_X[this.lane]) * 0.07, -0.13, 0.13)
     }

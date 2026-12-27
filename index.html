@@ -37,24 +37,23 @@
     <main id="lobby">
       <div class="hero">
         <span class="kicker">DESAFIO NO COIN · GRÁTIS NO NAVEGADOR</span>
-        <h1>Corra. Esquive.<br /><span class="gold">Não toque em<br />nenhuma moeda.</span></h1>
-        <p>Três pistas, trens, barreiras e trilhas de moedas armadas no caminho. Um toque numa moeda — ou numa barreira — e a corrida acaba. Quanto tempo você aguenta?</p>
+        <h1>CORRA. ESQUIVE.<br /><span class="gold">SEM TOCAR<br />NAS MOEDAS.</span></h1>
+        <p>Desvie dos trens, pule as barreiras, role por baixo de tudo. Mas encostou numa moeda, acabou. Quanto tempo você aguenta?</p>
         <div class="cta-row">
           <button class="btn-big btn-big-primary" id="playNowBtn">▶ Jogar agora</button>
           <button class="btn-big btn-big-ghost" id="tourneyCtaBtn">♛ Torneio</button>
         </div>
+        <div class="char-picker" id="charPicker" aria-label="Escolher personagem"></div>
+      </div>
+
+      <div class="mode-grid" id="modeGrid">
         <div class="hero-stats">
           <div class="mini-rank">
             <div class="mini-rank-row"><span>Seu rank</span><b id="heroRank">Ferro</b><span id="heroPoints">0 pts</span></div>
             <div class="rank-bar"><i id="heroRankFill"></i></div>
             <small id="heroRankNext">Faltam 100 pts para Bronze</small>
           </div>
-          <div class="best-chips" id="bestChips"></div>
         </div>
-        <div class="char-picker" id="charPicker" aria-label="Escolher personagem"></div>
-      </div>
-
-      <div class="mode-grid" id="modeGrid">
         <div class="modes-head"><h2>Escolha seu modo</h2><span>6 modos · um só objetivo: não pegar moeda</span></div>
         <button class="mode-card c-normal" data-mode="normal">
           <span class="mc-watermark" aria-hidden="true">▶</span>
@@ -92,6 +91,7 @@
           <span class="mc-body"><b>Torneio</b><small>Chave de mata-mata contra 3 rivais. O campeão leva a capa.</small></span>
           <span class="mc-tag" id="tourneyTag">Entrar</span>
         </button>
+        <div class="best-chips" id="bestChips"></div>
       </div>
       <p class="controls-hint"><b>← →</b> pistas · <b>↑ / Espaço</b> pular · <b>↓</b> rolar · <b>P</b> pausar · no celular, deslize o dedo</p>
     </main>
