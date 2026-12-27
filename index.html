@@ -4,6 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Rushboard — Desafio No Coin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;600;800;900&display=swap" rel="stylesheet" />
     <meta name="description" content="Corra, esquive e não toque em nenhuma moeda. Modos Normal, Ritmo, Treino, Ranked, 1v1 e Torneio no seu navegador." />
   </head>
   <body>
@@ -33,9 +36,13 @@
     <!-- lobby / menu -->
     <main id="lobby">
       <div class="hero">
-        <span class="kicker">🏃 DESAFIO NO COIN · GRÁTIS NO NAVEGADOR</span>
+        <span class="kicker">DESAFIO NO COIN · GRÁTIS NO NAVEGADOR</span>
         <h1>Corra. Esquive.<br /><span class="gold">Não toque em<br />nenhuma moeda.</span></h1>
         <p>Três pistas, trens, barreiras e trilhas de moedas armadas no caminho. Um toque numa moeda — ou numa barreira — e a corrida acaba. Quanto tempo você aguenta?</p>
+        <div class="cta-row">
+          <button class="btn-big btn-big-primary" id="playNowBtn">▶ Jogar agora</button>
+          <button class="btn-big btn-big-ghost" id="tourneyCtaBtn">♛ Torneio</button>
+        </div>
         <div class="hero-stats">
           <div class="mini-rank">
             <div class="mini-rank-row"><span>Seu rank</span><b id="heroRank">Ferro</b><span id="heroPoints">0 pts</span></div>
@@ -48,32 +55,39 @@
       </div>
 
       <div class="mode-grid" id="modeGrid">
+        <div class="modes-head"><h2>Escolha seu modo</h2><span>6 modos · um só objetivo: não pegar moeda</span></div>
         <button class="mode-card c-normal" data-mode="normal">
+          <span class="mc-watermark" aria-hidden="true">▶</span>
           <span class="mc-icon">▶</span>
           <span class="mc-body"><b>Normal</b><small>Sem música. A velocidade sobe por níveis até ×4.</small></span>
           <span class="mc-tag">Começar</span>
         </button>
         <button class="mode-card c-rhythm" data-mode="rhythm">
+          <span class="mc-watermark" aria-hidden="true">♪</span>
           <span class="mc-icon">♪</span>
-          <span class="mc-body"><b>Ritmo</b><small>O céu, as barras e a velocidade seguem a música. Use a sua!</small></span>
+          <span class="mc-body"><b>Ritmo</b><small>O céu, as barras e a velocidade seguem a música. Use a sua!</small><span class="mc-record" id="rhythmRecord">Sem recorde ainda — seja o primeiro!</span></span>
           <span class="mc-tag">Abrir</span>
         </button>
         <button class="mode-card c-training" data-mode="training">
+          <span class="mc-watermark" aria-hidden="true">≋</span>
           <span class="mc-icon">≋</span>
           <span class="mc-body"><b>Treino</b><small>Só moedas triplas e passagens duras, uma após a outra.</small></span>
           <span class="mc-tag">Treinar</span>
         </button>
         <button class="mode-card c-ranked" data-mode="ranked">
+          <span class="mc-watermark" aria-hidden="true">◆</span>
           <span class="mc-icon">◆</span>
-          <span class="mc-body"><b>Ranked</b><small>O jogo encontra um rival do seu nível. Suba de Ferro a Lenda.</small></span>
+          <span class="mc-body"><b>Ranked</b><small>O jogo encontra um rival do seu nível. Suba de Ferro a Lenda.</small><span class="mc-ladder">Ferro › Bronze › Prata › Ouro › Platina › Diamante › Mítico › Lenda</span></span>
           <span class="mc-tag">Buscar</span>
         </button>
         <button class="mode-card c-duel" data-mode="duel">
+          <span class="mc-watermark" aria-hidden="true">⚔</span>
           <span class="mc-icon">⚔</span>
           <span class="mc-body"><b>1v1</b><small>Um código, o mesmo percurso. Ou jogue no mesmo PC. Primeiro a 3.</small></span>
           <span class="mc-tag">Duelar</span>
         </button>
         <button class="mode-card c-tournament" data-mode="tournament">
+          <span class="mc-watermark" aria-hidden="true">♛</span>
           <span class="mc-icon">♛</span>
           <span class="mc-body"><b>Torneio</b><small>Chave de mata-mata contra 3 rivais. O campeão leva a capa.</small></span>
           <span class="mc-tag" id="tourneyTag">Entrar</span>
@@ -94,12 +108,12 @@
           <span class="hud-sub"><span id="hudDist">0 m</span> · <span id="hudScore">0</span> pts</span>
         </div>
         <div class="hud-box hud-right">
-          <span class="hud-coins" id="hudCoins">🪙 0</span>
+          <span class="hud-coins" id="hudCoins"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#ffc21a" stroke="#b97e06" stroke-width="2"/><path d="M6.2 6.2 L17.8 17.8" stroke="#b97e06" stroke-width="2.4" stroke-linecap="round"/></svg><span id="hudCoinsNum">0</span></span>
           <small class="hud-coin-warn">pegou, perdeu!</small>
         </div>
       </div>
       <div id="ghostBar" hidden>
-        <div class="ghost-row"><span>👻 <b id="ghostName">Rival</b></span><span id="ghostStatus">ao vivo</span></div>
+        <div class="ghost-row"><span><svg class="ghost-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a8 8 0 0 0-8 8v11.2c0 .6.7.9 1.2.5L8 19.4 10.6 21.3c.4.3 1 .3 1.4 0l.9-.7.9.7c.4.3 1 .3 1.4 0L17.8 19.4l2.8 2.3c.5.4 1.2.1 1.2-.5V10a8 8 0 0 0-8-8h0z" fill="#22d3ee"/><circle cx="9" cy="11" r="1.3" fill="#0a1428"/><circle cx="15" cy="11" r="1.3" fill="#0a1428"/></svg><b id="ghostName">Rival</b></span><span id="ghostStatus">ao vivo</span></div>
         <div class="ghost-track"><i id="ghostFill"></i><em id="ghostDot"></em></div>
       </div>
       <button id="pauseBtn" class="icon-btn pause-fab" title="Pausar (P)">❚❚</button>

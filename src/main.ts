@@ -99,11 +99,17 @@ const engine = new Engine(q('#game') as HTMLCanvasElement, audio, {
       el.hidden = false
       el.classList.remove('go')
       el.textContent = String(n)
+      el.classList.remove('pop')
+      void el.offsetWidth
+      el.classList.add('pop')
       audio.count(false)
     } else {
       el.hidden = false
       el.classList.add('go')
       el.textContent = 'VAI!'
+      el.classList.remove('pop')
+      void el.offsetWidth
+      el.classList.add('pop')
       audio.count(true)
       if (countdownTimer) window.clearTimeout(countdownTimer)
       countdownTimer = window.setTimeout(() => { el.hidden = true }, 650)
@@ -173,6 +179,12 @@ function renderProfileUI() {
     if (best) chips.push(`<span class="best-chip">${MODE_LABEL[m]} <b>${formatTime(best)}</b></span>`)
   }
   q('#bestChips').innerHTML = chips.join('')
+  const rhythmRecord = q('#rhythmRecord')
+  if (rhythmRecord) {
+    rhythmRecord.textContent = profile.best.rhythm
+      ? `Seu recorde no Ritmo: ${formatTime(profile.best.rhythm)}`
+      : 'Sem recorde ainda — seja o primeiro!'
+  }
   renderCharPicker()
   const nameInput = qIn('#profileNameInput')
   if (document.activeElement !== nameInput) nameInput.value = profile.name
@@ -711,6 +723,10 @@ q('#tourneyPlayBtn').addEventListener('click', () => {
   tourneyResults = []
   startTournamentRound(0)
 })
+
+// CTAs do hero
+q('#playNowBtn')?.addEventListener('click', () => { audio.ensure(); audio.click(); startSolo('normal') })
+q('#tourneyCtaBtn')?.addEventListener('click', () => { audio.ensure(); audio.click(); openSheet('tournament') })
 
 // cartões do lobby
 document.querySelectorAll('.mode-card').forEach((card) => {

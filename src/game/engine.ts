@@ -62,8 +62,14 @@ interface RunnerParts {
   inner: THREE.Group
   armL: THREE.Group
   armR: THREE.Group
+  foreL: THREE.Group
+  foreR: THREE.Group
   legL: THREE.Group
   legR: THREE.Group
+  shinL: THREE.Group
+  shinR: THREE.Group
+  head: THREE.Group
+  pack: THREE.Mesh
   cape: THREE.Group
   mats: RunnerMats
 }
@@ -138,6 +144,17 @@ function graffitiTexture(): THREE.CanvasTexture {
   })
 }
 
+function glowTexture(): THREE.CanvasTexture {
+  return canvasTexture(128, 128, (g) => {
+    const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64)
+    grad.addColorStop(0, 'rgba(255,255,255,1)')
+    grad.addColorStop(0.3, 'rgba(255,255,255,0.55)')
+    grad.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 128, 128)
+  })
+}
+
 function buildRunner(ghost = false): RunnerParts {
   const std = (color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
     new THREE.MeshStandardMaterial({
@@ -179,45 +196,64 @@ function buildRunner(ghost = false): RunnerParts {
   pack.position.set(0, 1.3, 0.27)
   inner.add(pack)
 
-  // cabeça + boné
+  // cabeça + boné (grupo para balançar na corrida)
+  const headG = new THREE.Group()
+  headG.position.set(0, 1.64, -0.02)
   const head = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.38), mats.skin))
-  head.position.set(0, 1.84, -0.02)
-  inner.add(head)
+  head.position.set(0, 0.2, 0)
+  headG.add(head)
   const capTop = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.14, 12), mats.cap))
-  capTop.position.set(0, 2.08, -0.02)
-  inner.add(capTop)
+  capTop.position.set(0, 0.44, 0)
+  headG.add(capTop)
   const brim = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.3), mats.cap)
-  brim.position.set(0, 2.02, -0.3)
-  inner.add(brim)
+  brim.position.set(0, 0.38, -0.28)
+  headG.add(brim)
+  inner.add(headG)
 
   const makeArm = (side: 1 | -1) => {
     const pivot = new THREE.Group()
     pivot.position.set(0.42 * side, 1.54, 0)
-    const arm = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.2), mats.hoodie))
-    arm.position.set(0, -0.3, 0)
-    pivot.add(arm)
+    const upper = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.2), mats.hoodie))
+    upper.position.set(0, -0.18, 0)
+    pivot.add(upper)
+    const elbow = new THREE.Group()
+    elbow.position.set(0, -0.36, 0)
+    const fore = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 0.18), mats.hoodie))
+    fore.position.set(0, -0.14, 0)
+    elbow.add(fore)
     const hand = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.18), mats.skin)
-    hand.position.set(0, -0.64, 0)
-    pivot.add(hand)
+    hand.position.set(0, -0.32, 0)
+    elbow.add(hand)
+    pivot.add(elbow)
     inner.add(pivot)
-    return pivot
+    return { pivot, elbow }
   }
   const makeLeg = (side: 1 | -1) => {
     const pivot = new THREE.Group()
     pivot.position.set(0.19 * side, 0.94, 0)
-    const leg = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.68, 0.22), mats.pants))
-    leg.position.set(0, -0.34, 0)
-    pivot.add(leg)
+    const thigh = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.44, 0.22), mats.pants))
+    thigh.position.set(0, -0.22, 0)
+    pivot.add(thigh)
+    const knee = new THREE.Group()
+    knee.position.set(0, -0.44, 0)
+    const shin = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.36, 0.2), mats.pants))
+    shin.position.set(0, -0.18, 0)
+    knee.add(shin)
     const shoe = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.13, 0.36), mats.shoe))
-    shoe.position.set(0, -0.7, -0.05)
-    pivot.add(shoe)
+    shoe.position.set(0, -0.38, -0.05)
+    knee.add(shoe)
+    pivot.add(knee)
     inner.add(pivot)
-    return pivot
+    return { pivot, knee }
   }
-  const armL = makeArm(-1)
-  const armR = makeArm(1)
-  const legL = makeLeg(-1)
-  const legR = makeLeg(1)
+  const aL = makeArm(-1)
+  const aR = makeArm(1)
+  const lL = makeLeg(-1)
+  const lR = makeLeg(1)
+  const armL = aL.pivot; const foreL = aL.elbow
+  const armR = aR.pivot; const foreR = aR.elbow
+  const legL = lL.pivot; const shinL = lL.knee
+  const legR = lR.pivot; const shinR = lR.knee
 
   // capa atrás (visível para a câmera)
   const cape = new THREE.Group()
@@ -228,7 +264,7 @@ function buildRunner(ghost = false): RunnerParts {
   cape.add(capeMesh)
   inner.add(cape)
 
-  return { root, inner, armL, armR, legL, legR, cape, mats }
+  return { root, inner, armL, armR, foreL, foreR, legL, legR, shinL, shinR, head: headG, pack, cape, mats }
 }
 
 export class Engine {
@@ -267,6 +303,8 @@ export class Engine {
   private grounded = true
   private groundY = 0
   private rollT = 0
+  private landT = 0
+  private fovCur = 62
   private runPhase = 0
   private recording: GhostSample[] = []
   private recordTimer = 0
@@ -281,6 +319,11 @@ export class Engine {
   private trackSegs: THREE.Group[] = []
   private wallSegs: THREE.Group[] = []
   private buildings: THREE.Mesh[] = []
+  private farBuildings: THREE.Mesh[] = []
+  private clouds: THREE.Group[] = []
+  private gantries: THREE.Group[] = []
+  private streaks: THREE.Mesh[] = []
+  private streakMat: THREE.MeshBasicMaterial | null = null
   private lamps: THREE.Group[] = []
   private bars: THREE.Mesh[] = []
   private skyCanvas: HTMLCanvasElement
@@ -341,7 +384,7 @@ export class Engine {
 
     // céu em gradiente (redesenhado conforme o humor da cena)
     this.skyCanvas = document.createElement('canvas')
-    this.skyCanvas.width = 4
+    this.skyCanvas.width = 512
     this.skyCanvas.height = 256
     this.skyCtx = this.skyCanvas.getContext('2d')!
     this.skyTex = new THREE.CanvasTexture(this.skyCanvas)
@@ -390,14 +433,24 @@ export class Engine {
   // ---------- ambiente ----------
   private drawSky() {
     const g = this.skyCtx
-    const top = `#${this.curTop.getHexString()}`
-    const bot = `#${this.curBot.getHexString()}`
     const grad = g.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, top)
-    grad.addColorStop(0.65, bot)
-    grad.addColorStop(1, bot)
+    grad.addColorStop(0, `#${this.curTop.getHexString()}`)
+    grad.addColorStop(0.55, `#${this.curTop.clone().lerp(this.curBot, 0.55).getHexString()}`)
+    grad.addColorStop(0.8, `#${this.curBot.getHexString()}`)
+    grad.addColorStop(1, `#${this.curBot.clone().multiplyScalar(0.8).getHexString()}`)
     g.fillStyle = grad
-    g.fillRect(0, 0, 4, 256)
+    g.fillRect(0, 0, 512, 256)
+    // brilho do sol no horizonte
+    const glow = g.createRadialGradient(256, 200, 8, 256, 200, 190)
+    glow.addColorStop(0, 'rgba(255,224,170,0.75)')
+    glow.addColorStop(0.4, 'rgba(255,190,120,0.35)')
+    glow.addColorStop(1, 'rgba(255,180,110,0)')
+    g.fillStyle = glow
+    g.fillRect(0, 0, 512, 256)
+    g.fillStyle = 'rgba(255,246,207,0.95)'
+    g.beginPath()
+    g.arc(256, 200, 27, 0, Math.PI * 2)
+    g.fill()
     this.skyTex.needsUpdate = true
     const fog = this.scene.fog as THREE.Fog
     fog.color.copy(this.curBot).lerp(new THREE.Color('#5a4a8a'), 0.35)
@@ -487,6 +540,110 @@ export class Engine {
       g.position.set(side * 4.6, 0, 8 - i * 6.5)
       this.scene.add(g)
       this.lamps.push(g)
+    }
+
+    // skyline distante (silhuetas com parallax)
+    const farMat = new THREE.MeshBasicMaterial({ color: '#33406e' })
+    for (let i = 0; i < 16; i++) {
+      const side = i % 2 === 0 ? -1 : 1
+      const m = new THREE.Mesh(bGeo, farMat)
+      m.scale.set(6 + Math.random() * 5, 13 + Math.random() * 17, 6)
+      m.position.set(side * (19 + Math.random() * 11), 0, 14 - i * 11)
+      this.scene.add(m)
+      this.farBuildings.push(m)
+    }
+
+    // nuvens fofas de baixo poli
+    const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.32, transparent: true, opacity: 0.92 })
+    const puffGeo = new THREE.SphereGeometry(1, 10, 8)
+    for (let i = 0; i < 13; i++) {
+      const g = new THREE.Group()
+      const puffs = 3 + Math.floor(Math.random() * 3)
+      for (let j = 0; j < puffs; j++) {
+        const puff = new THREE.Mesh(puffGeo, cloudMat)
+        puff.position.set(j * 1.15 - puffs / 2, Math.random() * 0.4, Math.random() * 0.8)
+        puff.scale.set(1.5 + Math.random() * 1.7, 0.65 + Math.random() * 0.5, 1.1 + Math.random() * 0.9)
+        g.add(puff)
+      }
+      const side = i % 2 === 0 ? -1 : 1
+      g.position.set(side * (7 + Math.random() * 17), 8.5 + Math.random() * 11, 8 - i * 13)
+      this.scene.add(g)
+      this.clouds.push(g)
+    }
+
+    // pórticos com semáforo sobre as pistas
+    const gantryMat = new THREE.MeshStandardMaterial({ color: '#46506e', roughness: 0.75 })
+    const sigGreen = new THREE.MeshStandardMaterial({ color: '#1d5c2e', emissive: new THREE.Color('#2ee06f'), emissiveIntensity: 1.6 })
+    const sigDark = new THREE.MeshStandardMaterial({ color: '#26302a', roughness: 0.6 })
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.Group()
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 5.2, 0.28), gantryMat)
+        post.position.set(side * 4.95, 2.6, 0)
+        post.castShadow = true
+        g.add(post)
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.34, 0.34), gantryMat)
+      beam.position.y = 5.1
+      beam.castShadow = true
+      g.add(beam)
+      for (const lx of LANE_X) {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.8, 0.16), sigDark)
+        box.position.set(lx, 4.55, 0.1)
+        g.add(box)
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), sigGreen)
+        dot.position.set(lx, 4.78, 0.22)
+        g.add(dot)
+      }
+      g.position.z = -18 - i * 26
+      this.scene.add(g)
+      this.gantries.push(g)
+    }
+
+    // outdoors coloridos nos muros laterais
+    const adTexts: Array<[string, string, string]> = [
+      ['RUSHBOARD', '#ff7a1a', '#2b1055'],
+      ['NO COIN!', '#ffc21a', '#7a1030'],
+      ['CORRA!', '#22d3ee', '#0d2b45'],
+      ['PULA · ROLA', '#ff2e88', '#33104d'],
+    ]
+    const adTextures = adTexts.map(([txt, fg, bg]) => canvasTexture(256, 96, (g2) => {
+      g2.fillStyle = bg
+      g2.fillRect(0, 0, 256, 96)
+      g2.strokeStyle = fg
+      g2.lineWidth = 6
+      g2.strokeRect(5, 5, 246, 86)
+      g2.fillStyle = fg
+      g2.font = '900 40px Arial, sans-serif'
+      g2.textAlign = 'center'
+      g2.textBaseline = 'middle'
+      g2.fillText(txt, 128, 50)
+    }))
+    this.wallSegs.forEach((wall, wi) => {
+      for (const side of [-1, 1]) {
+        if ((wi + (side > 0 ? 1 : 0)) % 2 === 1) continue
+        const ad = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.0), new THREE.MeshBasicMaterial({ map: adTextures[wi % adTextures.length] }))
+        ad.position.set(side * 4.78, 1.95, -2 + (wi % 3))
+        ad.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2
+        wall.add(ad)
+      }
+    })
+
+    // sol brilhante ao fundo
+    const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: new THREE.Color('#ffd9a0'), transparent: true, opacity: 0.95, depthWrite: false, fog: false }))
+    sunSprite.scale.set(95, 95, 1)
+    sunSprite.position.set(7, 15, -195)
+    this.scene.add(sunSprite)
+
+    // rastros de velocidade (linhas de vento) dos lados da pista
+    this.streakMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 })
+    const streakGeo = new THREE.BoxGeometry(0.035, 0.035, 1.9)
+    for (let i = 0; i < 34; i++) {
+      const m = new THREE.Mesh(streakGeo, this.streakMat)
+      const side = i % 2 === 0 ? -1 : 1
+      m.position.set(side * (3.1 + Math.random() * 4.6), 0.4 + Math.random() * 3.4, 6 - i * 2.2)
+      this.scene.add(m)
+      this.streaks.push(m)
     }
 
     // barras do visualizador de ritmo (duas fileiras)
@@ -594,7 +751,32 @@ export class Engine {
       const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.35, 0.08), new THREE.MeshStandardMaterial({ color: '#e53935', roughness: 0.7 }))
       bumper.position.set(0, 0.55, 0.03)
       front.add(bumper)
+      // brilho dos faróis
+      const glowTex = glowTexture()
+      for (const sx of [-0.62, 0.62]) {
+        const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color('#ffd34d'), transparent: true, opacity: 0.75, depthWrite: false }))
+        spr.scale.set(0.95, 0.95, 1)
+        spr.position.set(sx, 1.15, 0.16)
+        front.add(spr)
+      }
       g.add(front)
+      // faixa lateral branca
+      const stripeMat = new THREE.MeshStandardMaterial({ color: '#f4f6ff', roughness: 0.5 })
+      for (const sx of [-0.99, 0.99]) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.3, 1), stripeMat)
+        stripe.position.set(sx, 1.18, 0)
+        stripe.name = sx < 0 ? 'stripeL' : 'stripeR'
+        g.add(stripe)
+      }
+      // caixas de ar-condicionado no teto
+      const acMat = new THREE.MeshStandardMaterial({ color: '#2b3040', roughness: 0.85 })
+      for (const [nm, zz] of [['ac1', -2], ['ac2', 2]] as Array<[string, number]>) {
+        const ac = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.24, 1.7), acMat)
+        ac.position.set(0, 3.02, zz)
+        ac.name = nm
+        ac.castShadow = true
+        g.add(ac)
+      }
       g.userData = { body, roof, skirt, front, bodyMat }
       g.visible = false
       this.scene.add(g)
@@ -828,16 +1010,24 @@ export class Engine {
   private updateImportedCharacter(dt: number, rollProgress: number) {
     const w = this.importedCharWrapper
     if (!w) return
-    if (this.importedCharMixer) this.importedCharMixer.update(dt)
+    const menu = this.state === 'menu'
+    const sf = menu ? 0.5 : Math.max(0.35, Math.min(1.5, this.speed / 13))
+    if (this.importedCharMixer) {
+      this.importedCharMixer.timeScale = menu ? 0.55 : 0.8 + sf * 0.55
+      this.importedCharMixer.update(dt)
+    }
     const base = (w.userData.baseScale as number) ?? 1
     const rolling = this.rollT > 0
     const dead = this.state === 'crashing' || this.state === 'over'
-    w.position.y = this.grounded && !rolling && !dead ? Math.abs(Math.sin(this.runPhase)) * 0.06 : 0
-    w.rotation.x = dead ? -1.2 : rolling ? -rollProgress * 1.4 : !this.grounded ? -0.18 : -0.1 + Math.sin(this.runPhase) * 0.045
-    w.rotation.y = !dead && !rolling ? Math.sin(this.runPhase) * 0.07 : 0
-    w.rotation.z = !dead && !rolling && this.grounded ? Math.sin(this.runPhase) * 0.05 : 0
-    if (rolling) w.scale.set(base, base * 0.62, base)
-    else w.scale.setScalar(base)
+    const land = this.landT
+    const stretch = !this.grounded && !rolling && !dead ? THREE.MathUtils.clamp(this.vy * 0.02, -0.06, 0.13) : 0
+    w.position.y = this.grounded && !rolling && !dead ? Math.abs(Math.sin(this.runPhase)) * 0.09 * sf : 0
+    const laneLean = THREE.MathUtils.clamp((LANE_X[this.lane] - this.px) * -0.22, -0.42, 0.42)
+    w.rotation.x = dead ? -1.2 : rolling ? -rollProgress * Math.PI * 1.7 : !this.grounded ? -0.16 - THREE.MathUtils.clamp(this.vy / 10, -1, 1) * 0.12 : -0.08 - sf * 0.1 + Math.sin(this.runPhase) * 0.05 * sf
+    w.rotation.y = !dead && !rolling ? Math.sin(this.runPhase) * 0.1 * sf + laneLean * 0.55 : 0
+    w.rotation.z = dead ? 0.3 : rolling ? 0 : laneLean + (this.grounded ? Math.sin(this.runPhase) * 0.06 * sf : 0)
+    if (rolling) w.scale.set(base * 1.08, base * 0.6, base * 1.08)
+    else w.scale.set(base * (1 + land * 0.12 - stretch * 0.3), base * (1 - land * 0.16 + stretch), base * (1 + land * 0.12 - stretch * 0.3))
   }
 
   private configureTrain(g: THREE.Group, len: number) {
@@ -855,6 +1045,14 @@ export class Engine {
       const win = g.getObjectByName(name)
       if (win) { win.scale.z = len * 0.92 }
     }
+    for (const name of ['stripeL', 'stripeR']) {
+      const st = g.getObjectByName(name)
+      if (st) st.scale.z = len * 0.98
+    }
+    const ac1 = g.getObjectByName('ac1')
+    if (ac1) ac1.position.z = -len * 0.24
+    const ac2 = g.getObjectByName('ac2')
+    if (ac2) ac2.position.z = len * 0.24
   }
 
   // ---------- API pública ----------
@@ -1152,6 +1350,7 @@ export class Engine {
       this.py += this.vy * dt
       this.grounded = false
       if (this.py <= ground) {
+        if (this.vy < -3.2) this.landT = 1
         this.py = ground
         this.vy = 0
         this.grounded = true
@@ -1202,40 +1401,74 @@ export class Engine {
     }
   }
 
-  private animateRunner(parts: RunnerParts, opts: { speedFactor: number; grounded: boolean; rolling: boolean; rollProgress: number; dead: boolean; phase: number }) {
+  private animateRunner(parts: RunnerParts, opts: { speedFactor: number; grounded: boolean; rolling: boolean; rollProgress: number; dead: boolean; phase: number; land?: number; vy?: number }) {
     const { speedFactor, grounded, rolling, rollProgress, dead, phase } = opts
-    const sf = Math.max(0.15, Math.min(1.6, speedFactor))
-    if (rolling || !grounded || dead) parts.inner.position.y = 0
+    const sf = Math.max(0.15, Math.min(1.7, speedFactor))
+    const land = opts.land ?? 0
+    const stretch = grounded ? 0 : THREE.MathUtils.clamp((opts.vy ?? 0) * 0.018, -0.08, 0.16)
+    parts.inner.scale.set(1 + land * 0.13 - stretch * 0.35, 1 - land * 0.17 + stretch, 1 + land * 0.13 - stretch * 0.35)
     if (dead) {
-      parts.inner.rotation.x = -1.25
-      parts.armL.rotation.x = 0.9
-      parts.armR.rotation.x = -0.5
+      parts.inner.position.y = 0
+      parts.inner.rotation.set(-1.25, 0, 0.35)
+      parts.armL.rotation.set(0.9, 0, 0.5)
+      parts.armR.rotation.set(-0.5, 0, -0.4)
+      parts.foreL.rotation.x = -0.4
+      parts.foreR.rotation.x = -0.7
       parts.legL.rotation.x = 0.25
       parts.legR.rotation.x = -0.15
+      parts.shinL.rotation.x = 0.5
+      parts.shinR.rotation.x = 0.25
+      parts.head.rotation.set(0.7, 0, 0.2)
+      parts.cape.rotation.x = -0.1
       return
     }
     if (rolling) {
-      parts.inner.rotation.x = -rollProgress * Math.PI * 2
-      parts.legL.rotation.x = -1.9
-      parts.legR.rotation.x = -1.7
-      parts.armL.rotation.x = -1.6
-      parts.armR.rotation.x = -1.8
+      parts.inner.position.y = 0
+      parts.inner.rotation.set(-rollProgress * Math.PI * 2, 0, 0)
+      parts.legL.rotation.x = -2.1
+      parts.legR.rotation.x = -1.9
+      parts.shinL.rotation.x = 2.2
+      parts.shinR.rotation.x = 2.0
+      parts.armL.rotation.x = -2.0
+      parts.armR.rotation.x = -2.2
+      parts.foreL.rotation.x = -2.1
+      parts.foreR.rotation.x = -2.0
+      parts.head.rotation.x = 0.9
     } else if (!grounded) {
-      parts.inner.rotation.x = -0.08
-      parts.legL.rotation.x = -0.85
-      parts.legR.rotation.x = 0.5
-      parts.armL.rotation.x = -2.4
-      parts.armR.rotation.x = -2.0
+      const vyN = THREE.MathUtils.clamp((opts.vy ?? 0) / 10, -1, 1)
+      parts.inner.position.y = 0
+      parts.inner.rotation.set(-0.08 - vyN * 0.1, parts.inner.rotation.y * 0.6, 0)
+      parts.legL.rotation.x = -0.95
+      parts.shinL.rotation.x = 1.55
+      parts.legR.rotation.x = 0.55
+      parts.shinR.rotation.x = 0.35
+      parts.armL.rotation.x = -2.55
+      parts.foreL.rotation.x = -0.5
+      parts.armR.rotation.x = -1.85
+      parts.foreR.rotation.x = -1.35
+      parts.head.rotation.x = -0.12
     } else {
-      parts.inner.rotation.x = 0.08 * sf
-      const swing = Math.sin(phase) * (0.12 + sf * 0.42)
+      const swing = Math.sin(phase) * (0.2 + sf * 0.55)
+      const fold = (ph: number) => 0.18 + sf * 0.85 * (0.5 - 0.5 * Math.cos(ph - 0.85))
+      parts.inner.rotation.x = 0.1 + sf * 0.13
+      parts.inner.rotation.y = Math.sin(phase) * 0.09 * sf
+      parts.inner.rotation.z = Math.sin(phase) * 0.05 * sf
+      parts.inner.position.y = Math.abs(Math.sin(phase)) * 0.1 * sf
       parts.legL.rotation.x = swing
       parts.legR.rotation.x = -swing
-      parts.armL.rotation.x = -swing * 0.85
-      parts.armR.rotation.x = swing * 0.85
-      parts.inner.position.y = Math.abs(Math.sin(phase)) * 0.07 * sf
+      parts.shinL.rotation.x = fold(phase)
+      parts.shinR.rotation.x = fold(phase + Math.PI)
+      parts.armL.rotation.x = -swing * 0.8
+      parts.armR.rotation.x = swing * 0.8
+      parts.foreL.rotation.x = -(0.95 + sf * 0.35 + Math.sin(phase) * 0.28 * sf)
+      parts.foreR.rotation.x = -(0.95 + sf * 0.35 - Math.sin(phase) * 0.28 * sf)
+      parts.head.rotation.x = 0.14 + Math.sin(phase * 2 + 0.5) * 0.045 * sf
+      parts.head.rotation.z = Math.sin(phase) * 0.04
+      parts.pack.position.y = 1.3 + Math.sin(phase * 2 - 0.9) * 0.035 * sf
+      parts.pack.rotation.x = Math.sin(phase * 2 - 0.9) * 0.1 * sf
     }
-    parts.cape.rotation.x = -(0.22 + Math.sin(phase * 1.4) * 0.12 + sf * 0.28)
+    parts.cape.rotation.x = -(0.24 + sf * 0.34 + Math.sin(phase * 1.6) * 0.14)
+    parts.cape.rotation.z = Math.sin(phase) * 0.08 * sf
   }
 
   private ghostSampleAt(time: number): GhostSample | null {
@@ -1363,6 +1596,7 @@ export class Engine {
     })
 
     // animações do jogador
+    this.landT = Math.max(0, this.landT - dt * 3.4)
     this.runPhase += dt * (this.state === 'playing' ? (6 + this.speed * 0.28) : this.state === 'crashing' ? 4 : 9)
     const rollProgress = this.rollT > 0 ? 1 - this.rollT / 0.62 : 0
     this.animateRunner(this.player, {
@@ -1372,6 +1606,8 @@ export class Engine {
       rollProgress,
       dead: this.state === 'crashing' || this.state === 'over',
       phase: this.runPhase,
+      land: this.landT,
+      vy: this.vy,
     })
     if (this.state !== 'crashing' && this.state !== 'over' && this.rollT <= 0) {
       this.player.inner.rotation.x = this.grounded ? -0.1 : -0.08
@@ -1387,12 +1623,27 @@ export class Engine {
     if (inRun && this.ghost) this.updateGhost()
 
     // câmera
-    const sway = this.state === 'menu' ? Math.sin(this.menuTime * 0.5) * 0.5 : 0
+    const inMenu = this.state === 'menu'
+    const sway = inMenu ? Math.sin(this.menuTime * 0.4) * 1.7 : 0
     const shake = this.state === 'crashing' ? (Math.random() - 0.5) * 0.35 : 0
     const camX = this.px * 0.55 + sway + shake
-    const camY = 5.1 + this.py * 0.38 + (this.state === 'crashing' ? (Math.random() - 0.5) * 0.2 : 0)
-    this.camera.position.set(camX, camY, 7.6)
-    this.camera.lookAt(this.px * 0.85 + sway, 1.7 + this.py * 0.3, -12)
+    const camY = inMenu
+      ? 3.1 + Math.sin(this.menuTime * 0.27) * 0.55
+      : 5.1 + this.py * 0.38 - this.landT * 0.3 + (this.state === 'crashing' ? (Math.random() - 0.5) * 0.2 : 0)
+    this.camera.position.set(camX, camY, inMenu ? 6.4 : 7.6)
+    this.camera.lookAt(this.px * 0.85 + sway * 0.7, inMenu ? 1.45 : 1.7 + this.py * 0.3, inMenu ? -7 : -12)
+    if (!inMenu) {
+      this.camera.rotation.z += THREE.MathUtils.clamp((this.px - LANE_X[this.lane]) * 0.07, -0.13, 0.13)
+    }
+    const fovTarget = inMenu ? 58 : 62 + Math.min(11, Math.max(0, this.speed * 0.42))
+    if (Math.abs(fovTarget - this.fovCur) > 0.05) {
+      this.fovCur += (fovTarget - this.fovCur) * Math.min(1, dt * 4)
+      this.camera.fov = this.fovCur
+      this.camera.updateProjectionMatrix()
+    }
+    if (this.streakMat) {
+      this.streakMat.opacity = inRun ? THREE.MathUtils.clamp((this.speed - 17) / 34, 0, 0.5) : 0
+    }
 
     // HUD
     if (this.state === 'playing' || this.state === 'starting') {
@@ -1442,6 +1693,32 @@ export class Engine {
     for (const lamp of this.lamps) {
       lamp.position.z += delta
       if (lamp.position.z > 14) lamp.position.z -= 143
+    }
+    for (const c of this.clouds) {
+      c.position.z += delta * 0.16
+      if (c.position.z > 18) {
+        c.position.z -= 178
+        const side = Math.random() < 0.5 ? -1 : 1
+        c.position.x = side * (7 + Math.random() * 17)
+        c.position.y = 8.5 + Math.random() * 11
+      }
+    }
+    for (const gnt of this.gantries) {
+      gnt.position.z += delta
+      if (gnt.position.z > 8) gnt.position.z -= 156
+    }
+    for (const b of this.farBuildings) {
+      b.position.z += delta * 0.45
+      if (b.position.z > 22) b.position.z -= 176
+    }
+    for (const st of this.streaks) {
+      st.position.z += delta * 1.75
+      if (st.position.z > 8) {
+        st.position.z -= 78
+        const side = Math.random() < 0.5 ? -1 : 1
+        st.position.x = side * (3.1 + Math.random() * 4.6)
+        st.position.y = 0.4 + Math.random() * 3.4
+      }
     }
   }
 }
