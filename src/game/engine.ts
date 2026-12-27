@@ -350,6 +350,8 @@ export class Engine {
   private capeModelMixer: THREE.AnimationMixer | null = null
   private capeModelFile: string | null = null
   private capeLoadToken = 0
+  private charUniforms: Record<string, THREE.IUniform> | null = null
+  private charPhase = 0
   private coinGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.13, 22).rotateX(Math.PI / 2)
   private coinMat = new THREE.MeshStandardMaterial({ color: '#ffc21a', metalness: 0.85, roughness: 0.28, emissive: new THREE.Color('#8a5a00'), emissiveIntensity: 0.5 })
 
@@ -864,6 +866,75 @@ export class Engine {
     return holder
   }
 
+  // Personagens GLB estáticos (sem ossos/clipes): anima por vértices no shader —
+  // dobra pernas/joelhos e braços/cotovelos simulando um esqueleto.
+  private setupVertexRig(wrapper: THREE.Group, rootObject: THREE.Object3D) {
+    let box: THREE.Box3 | null = null
+    const meshes: THREE.Mesh[] = []
+    rootObject.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh || !mesh.geometry) return
+      mesh.geometry.computeBoundingBox()
+      const gb = mesh.geometry.boundingBox
+      if (!gb) return
+      box = box ? box.clone().union(gb) : gb.clone()
+      meshes.push(mesh)
+    })
+    if (!box || meshes.length === 0) return
+    const bb = box as THREE.Box3
+    const min = bb.min; const max = bb.max
+    const h = Math.max(0.001, max.y - min.y)
+    const w = Math.max(0.001, max.x - min.x)
+    // direção "pra frente" no espaço local do modelo (para acertar o sinal da dobra)
+    wrapper.updateWorldMatrix(true, true)
+    const q = new THREE.Quaternion()
+    meshes[0].getWorldQuaternion(q)
+    const fwdLocal = new THREE.Vector3(0, 0, -1).applyQuaternion(q.invert())
+    const uFwd = fwdLocal.z > 0 ? -1 : 1
+    const u = (value: number): THREE.IUniform => ({ value })
+    this.charUniforms = {
+      uPhase: u(0), uLegAmp: u(0.8), uFoldAmp: u(1), uArmAmp: u(0.7), uElbowAmp: u(0.9), uTuck: u(0),
+      uHipY: u(min.y + h * 0.52), uKneeY: u(min.y + h * 0.27),
+      uShoulderY: u(min.y + h * 0.80), uElbowY: u(min.y + h * 0.61),
+      uCenterX: u((min.x + max.x) / 2), uArmX: u(w * 0.20), uPivotZ: u((min.z + max.z) / 2),
+      uBlend: u(h * 0.07), uFwd: u(uFwd),
+    }
+    const uniforms = this.charUniforms
+    const header = Object.keys(uniforms).map((k) => `uniform float ${k};`).join('\n') + '\n'
+      + 'vec3 rotXAxis(vec3 pp, float ang, float py, float pz) { float c = cos(ang); float sn = sin(ang); float dy = pp.y - py; float dz = pp.z - pz; return vec3(pp.x, py + dy * c - dz * sn, pz + dy * sn + dz * c); }\n'
+    const body = `#include <begin_vertex>
+{
+  float sidePh = transformed.x < uCenterX ? uPhase : uPhase + 3.14159;
+  float sn = sin(sidePh);
+  float legF = mix(sn * uLegAmp, 2.05, uTuck);
+  float foldF = mix(-(0.5 - 0.5 * cos(sidePh - 0.85)) * uFoldAmp, -2.0, uTuck);
+  float armF = mix(-sn * uArmAmp, 1.95, uTuck);
+  float elbF = mix(uElbowAmp, 1.5, uTuck);
+  float cxd = abs(transformed.x - uCenterX);
+  float legMask = 1.0 - smoothstep(uHipY - uBlend, uHipY + uBlend, transformed.y);
+  float legSide = 1.0 - smoothstep(uArmX, uArmX + uBlend * 1.5, cxd);
+  float shinMask = 1.0 - smoothstep(uKneeY - uBlend, uKneeY + uBlend, transformed.y);
+  transformed = rotXAxis(transformed, uFwd * legF * legMask * legSide, uHipY, uPivotZ);
+  transformed = rotXAxis(transformed, uFwd * foldF * shinMask * legSide, uKneeY, uPivotZ);
+  float armMask = smoothstep(uArmX - uBlend, uArmX + uBlend, cxd) * smoothstep(uHipY - uBlend, uHipY + uBlend * 2.0, transformed.y);
+  float elbMask = 1.0 - smoothstep(uElbowY - uBlend, uElbowY + uBlend, transformed.y);
+  transformed = rotXAxis(transformed, uFwd * armF * armMask, uShoulderY, uPivotZ);
+  transformed = rotXAxis(transformed, uFwd * elbF * armMask * elbMask, uElbowY, uPivotZ);
+}`
+    for (const mesh of meshes) {
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      for (const mat of mats) {
+        const m = mat as THREE.MeshStandardMaterial
+        m.onBeforeCompile = (shader) => {
+          Object.assign(shader.uniforms, uniforms)
+          shader.vertexShader = header + shader.vertexShader.replace('#include <begin_vertex>', body)
+        }
+        m.customProgramCacheKey = () => 'charVertexRig1'
+        m.needsUpdate = true
+      }
+    }
+  }
+
   private applyCharacterModel(object: THREE.Object3D, animations: THREE.AnimationClip[], rotationDeg = 0, targetHeight = 1.9): string {
     this.clearImportedCharacter()
     const wrapper = this.normalizeImported(object, { targetHeight, rotationY: THREE.MathUtils.degToRad(rotationDeg) })
@@ -871,7 +942,10 @@ export class Engine {
     this.player.root.add(wrapper)
     this.importedCharWrapper = wrapper
     this.player.inner.visible = false
-    let msg = 'sem animação — corpo oscila ao correr'
+    let msg = 'animação procedural (vértices)'
+    if (animations.length === 0) {
+      this.setupVertexRig(wrapper, object)
+    }
     if (animations.length > 0) {
       const clip = animations.find((a) => /run|corr|walk|idle|anim/i.test(a.name)) ?? animations[0]
       this.importedCharMixer = new THREE.AnimationMixer(object)
@@ -889,6 +963,7 @@ export class Engine {
       this.importedCharWrapper = null
     }
     this.importedCharMixer = null
+    this.charUniforms = null
     if (this.player) this.player.inner.visible = true
   }
 
@@ -1020,8 +1095,19 @@ export class Engine {
     const rolling = this.rollT > 0
     const dead = this.state === 'crashing' || this.state === 'over'
     const land = this.landT
+    if (this.charUniforms) {
+      const u = this.charUniforms
+      const air = !this.grounded && !rolling && !dead
+      this.charPhase += dt * (menu ? 3.4 : air ? 1.1 : rolling ? 2 : 6.5 + this.speed * 0.3)
+      u.uPhase.value = this.charPhase
+      u.uLegAmp.value = (menu ? 0.3 : 0.5 + sf * 0.55) * (air ? 0.85 : 1)
+      u.uFoldAmp.value = (menu ? 0.4 : 0.45 + sf * 0.8) * (air ? 1.6 : 1)
+      u.uArmAmp.value = (menu ? 0.3 : 0.3 + sf * 0.5) * (air ? 1.7 : 1)
+      u.uElbowAmp.value = menu ? 0.3 : 0.65 + sf * 0.45
+      u.uTuck.value = rolling ? Math.sin(rollProgress * Math.PI) : dead ? 0.35 : 0
+    }
     const stretch = !this.grounded && !rolling && !dead ? THREE.MathUtils.clamp(this.vy * 0.02, -0.06, 0.13) : 0
-    w.position.y = this.grounded && !rolling && !dead ? Math.abs(Math.sin(this.runPhase)) * 0.09 * sf : 0
+    w.position.y = this.grounded && !rolling && !dead ? Math.abs(Math.sin(this.runPhase)) * 0.115 * sf : 0
     const laneLean = THREE.MathUtils.clamp((LANE_X[this.lane] - this.px) * -0.22, -0.42, 0.42)
     w.rotation.x = dead ? -1.2 : rolling ? -rollProgress * Math.PI * 1.7 : !this.grounded ? -0.16 - THREE.MathUtils.clamp(this.vy / 10, -1, 1) * 0.12 : -0.08 - sf * 0.1 + Math.sin(this.runPhase) * 0.05 * sf
     w.rotation.y = !dead && !rolling ? Math.sin(this.runPhase) * 0.1 * sf + laneLean * 0.55 : 0
@@ -1412,12 +1498,12 @@ export class Engine {
       parts.inner.rotation.set(-1.25, 0, 0.35)
       parts.armL.rotation.set(0.9, 0, 0.5)
       parts.armR.rotation.set(-0.5, 0, -0.4)
-      parts.foreL.rotation.x = -0.4
-      parts.foreR.rotation.x = -0.7
+      parts.foreL.rotation.x = 0.4
+      parts.foreR.rotation.x = 0.7
       parts.legL.rotation.x = 0.25
       parts.legR.rotation.x = -0.15
-      parts.shinL.rotation.x = 0.5
-      parts.shinR.rotation.x = 0.25
+      parts.shinL.rotation.x = -0.5
+      parts.shinR.rotation.x = -0.25
       parts.head.rotation.set(0.7, 0, 0.2)
       parts.cape.rotation.x = -0.1
       return
@@ -1425,27 +1511,27 @@ export class Engine {
     if (rolling) {
       parts.inner.position.y = 0
       parts.inner.rotation.set(-rollProgress * Math.PI * 2, 0, 0)
-      parts.legL.rotation.x = -2.1
-      parts.legR.rotation.x = -1.9
-      parts.shinL.rotation.x = 2.2
-      parts.shinR.rotation.x = 2.0
-      parts.armL.rotation.x = -2.0
-      parts.armR.rotation.x = -2.2
-      parts.foreL.rotation.x = -2.1
-      parts.foreR.rotation.x = -2.0
+      parts.legL.rotation.x = 2.05
+      parts.legR.rotation.x = 1.9
+      parts.shinL.rotation.x = -2.2
+      parts.shinR.rotation.x = -2.0
+      parts.armL.rotation.x = 2.0
+      parts.armR.rotation.x = 2.2
+      parts.foreL.rotation.x = 1.6
+      parts.foreR.rotation.x = 1.4
       parts.head.rotation.x = 0.9
     } else if (!grounded) {
       const vyN = THREE.MathUtils.clamp((opts.vy ?? 0) / 10, -1, 1)
       parts.inner.position.y = 0
       parts.inner.rotation.set(-0.08 - vyN * 0.1, parts.inner.rotation.y * 0.6, 0)
-      parts.legL.rotation.x = -0.95
-      parts.shinL.rotation.x = 1.55
-      parts.legR.rotation.x = 0.55
-      parts.shinR.rotation.x = 0.35
+      parts.legL.rotation.x = 0.95
+      parts.shinL.rotation.x = -1.55
+      parts.legR.rotation.x = -0.55
+      parts.shinR.rotation.x = -0.35
       parts.armL.rotation.x = -2.55
-      parts.foreL.rotation.x = -0.5
+      parts.foreL.rotation.x = 0.5
       parts.armR.rotation.x = -1.85
-      parts.foreR.rotation.x = -1.35
+      parts.foreR.rotation.x = 1.35
       parts.head.rotation.x = -0.12
     } else {
       const swing = Math.sin(phase) * (0.2 + sf * 0.55)
@@ -1456,12 +1542,12 @@ export class Engine {
       parts.inner.position.y = Math.abs(Math.sin(phase)) * 0.1 * sf
       parts.legL.rotation.x = swing
       parts.legR.rotation.x = -swing
-      parts.shinL.rotation.x = fold(phase)
-      parts.shinR.rotation.x = fold(phase + Math.PI)
+      parts.shinL.rotation.x = -fold(phase)
+      parts.shinR.rotation.x = -fold(phase + Math.PI)
       parts.armL.rotation.x = -swing * 0.8
       parts.armR.rotation.x = swing * 0.8
-      parts.foreL.rotation.x = -(0.95 + sf * 0.35 + Math.sin(phase) * 0.28 * sf)
-      parts.foreR.rotation.x = -(0.95 + sf * 0.35 - Math.sin(phase) * 0.28 * sf)
+      parts.foreL.rotation.x = 0.95 + sf * 0.35 + Math.sin(phase) * 0.28 * sf
+      parts.foreR.rotation.x = 0.95 + sf * 0.35 - Math.sin(phase) * 0.28 * sf
       parts.head.rotation.x = 0.14 + Math.sin(phase * 2 + 0.5) * 0.045 * sf
       parts.head.rotation.z = Math.sin(phase) * 0.04
       parts.pack.position.y = 1.3 + Math.sin(phase * 2 - 0.9) * 0.035 * sf
